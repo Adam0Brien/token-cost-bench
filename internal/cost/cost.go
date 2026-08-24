@@ -2,6 +2,7 @@ package cost
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -30,17 +31,37 @@ type ModelPrice struct {
 
 // Estimate is the cost of a single request in USD.
 type Estimate struct {
-	Model        string
-	InputTokens  int
-	OutputTokens int
-	InputUSD     float64
-	OutputUSD    float64
-	TotalUSD     float64
+	Model        string  `json:"model"`
+	InputTokens  int     `json:"input_tokens"`
+	OutputTokens int     `json:"output_tokens"`
+	InputUSD     float64 `json:"input_usd"`
+	OutputUSD    float64 `json:"output_usd"`
+	TotalUSD     float64 `json:"total_usd"`
 }
 
 // KnownModels returns catalog keys in a stable order.
 func KnownModels() []string {
 	return []string{"gpt-4o", "claude-sonnet-4", "gemini-2.5-flash"}
+}
+
+// EstimateAll computes USD cost for every known model, sorted by TotalUSD ascending.
+func EstimateAll(inputTokens, outputTokens int) ([]Estimate, error) {
+	if inputTokens < 0 || outputTokens < 0 {
+		return nil, fmt.Errorf("token counts must be >= 0")
+	}
+	models := KnownModels()
+	results := make([]Estimate, 0, len(models))
+	for _, m := range models {
+		est, err := EstimateCost(m, inputTokens, outputTokens)
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, est)
+	}
+	sort.Slice(results, func(i, j int) bool {
+		return results[i].TotalUSD < results[j].TotalUSD
+	})
+	return results, nil
 }
 
 // EstimateCost computes USD cost for a model and token counts.

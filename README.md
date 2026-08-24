@@ -14,6 +14,22 @@ make build
 
 Known models: `gpt-4o`, `claude-sonnet-4`, `gemini-2.5-flash`.
 
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--model` | `gpt-4o` | Model ID to estimate (ignored when `--compare` is set) |
+| `--input-tokens` | `0` | Input token count |
+| `--output-tokens` | `0` | Output token count |
+| `--format` | `text` | Output format: `text` or `json` |
+| `--compare` | `false` | Estimate cost for all known models, sorted by `total_usd` ascending |
+
+### Compare all models
+
+```bash
+./bin/tokencost --compare --input-tokens 1000000 --output-tokens 500000 --format json
+```
+
 ## Develop
 
 ```bash
