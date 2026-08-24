@@ -1,13 +1,15 @@
 package cost
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
+	"sort"
 	"strings"
 )
 
-// Prices are illustrative USD per 1M tokens. Keep this table as the single
-// source of truth for known models.
-var catalog = map[string]ModelPrice{
+// defaultCatalog holds the built-in illustrative prices (USD per 1M tokens).
+var defaultCatalog = map[string]ModelPrice{
 	"gpt-4o": {
 		InputPerMillion:  2.50,
 		OutputPerMillion: 10.00,
@@ -22,10 +24,18 @@ var catalog = map[string]ModelPrice{
 	},
 }
 
+// catalog is the active price table. It starts as a copy of defaultCatalog
+// and may be extended or overridden by LoadPricingFile.
+var catalog map[string]ModelPrice
+
+func init() {
+	ResetCatalog()
+}
+
 // ModelPrice is USD per million input/output tokens.
 type ModelPrice struct {
-	InputPerMillion  float64
-	OutputPerMillion float64
+	InputPerMillion  float64 `json:"input_per_million"`
+	OutputPerMillion float64 `json:"output_per_million"`
 }
 
 // Estimate is the cost of a single request in USD.
@@ -38,9 +48,60 @@ type Estimate struct {
 	TotalUSD     float64
 }
 
-// KnownModels returns catalog keys in a stable order.
+// KnownModels returns catalog keys in sorted order.
 func KnownModels() []string {
-	return []string{"gpt-4o", "claude-sonnet-4", "gemini-2.5-flash"}
+	keys := make([]string, 0, len(catalog))
+	for k := range catalog {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// LoadPricingFile reads a JSON pricing file and merges the entries into
+// the active catalog. Existing models are overridden; new models are added.
+// The file must contain a JSON object mapping model names to prices:
+//
+//	{
+//	  "gpt-4o": { "input_per_million": 2.50, "output_per_million": 10.00 }
+//	}
+func LoadPricingFile(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("reading pricing file: %w", err)
+	}
+
+	var prices map[string]ModelPrice
+	if err := json.Unmarshal(data, &prices); err != nil {
+		return fmt.Errorf("parsing pricing file: %w", err)
+	}
+
+	if len(prices) == 0 {
+		return fmt.Errorf("pricing file is empty: no models defined")
+	}
+
+	for name, p := range prices {
+		key := strings.ToLower(strings.TrimSpace(name))
+		if key == "" {
+			return fmt.Errorf("pricing file contains an empty model name")
+		}
+		if p.InputPerMillion < 0 {
+			return fmt.Errorf("model %q: input_per_million must be >= 0 (got %v)", key, p.InputPerMillion)
+		}
+		if p.OutputPerMillion < 0 {
+			return fmt.Errorf("model %q: output_per_million must be >= 0 (got %v)", key, p.OutputPerMillion)
+		}
+		catalog[key] = p
+	}
+	return nil
+}
+
+// ResetCatalog restores the catalog to the built-in defaults.
+func ResetCatalog() {
+	catalog = make(map[string]ModelPrice, len(defaultCatalog))
+	for k, v := range defaultCatalog {
+		catalog[k] = v
+	}
 }
 
 // EstimateCost computes USD cost for a model and token counts.
