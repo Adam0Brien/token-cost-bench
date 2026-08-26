@@ -21,8 +21,15 @@ func run(args []string) error {
 	model := fs.String("model", "gpt-4o", "model id (gpt-4o, claude-sonnet-4, gemini-2.5-flash)")
 	inTok := fs.Int("input-tokens", 0, "input token count")
 	outTok := fs.Int("output-tokens", 0, "output token count")
+	pricingFile := fs.String("pricing-file", "", "path to JSON pricing file (overrides built-in prices)")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+
+	if *pricingFile != "" {
+		if err := cost.LoadPricingFile(*pricingFile); err != nil {
+			return err
+		}
 	}
 
 	est, err := cost.EstimateCost(*model, *inTok, *outTok)
