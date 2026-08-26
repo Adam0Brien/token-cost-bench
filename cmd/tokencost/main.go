@@ -21,6 +21,7 @@ func run(args []string) error {
 	model := fs.String("model", "gpt-4o", "model id (gpt-4o, claude-sonnet-4, gemini-2.5-flash)")
 	inTok := fs.Int("input-tokens", 0, "input token count")
 	outTok := fs.Int("output-tokens", 0, "output token count")
+	format := fs.String("format", "table", "output format: table or csv")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -29,11 +30,18 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("model: %s\n", est.Model)
-	fmt.Printf("input_tokens: %d\n", est.InputTokens)
-	fmt.Printf("output_tokens: %d\n", est.OutputTokens)
-	fmt.Printf("input_usd: %.6f\n", est.InputUSD)
-	fmt.Printf("output_usd: %.6f\n", est.OutputUSD)
-	fmt.Printf("total_usd: %.6f\n", est.TotalUSD)
+
+	switch *format {
+	case "table":
+		fmt.Print(cost.FormatTable(est))
+	case "csv":
+		out, err := cost.FormatCSV(est)
+		if err != nil {
+			return err
+		}
+		fmt.Print(out)
+	default:
+		return fmt.Errorf("unknown format %q (supported: table, csv)", *format)
+	}
 	return nil
 }
