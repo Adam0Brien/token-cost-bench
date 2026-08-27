@@ -21,6 +21,11 @@ func run(args []string) error {
 	model := fs.String("model", "gpt-4o", "model id (gpt-4o, claude-sonnet-4, gemini-2.5-flash)")
 	inTok := fs.Int("input-tokens", 0, "input token count")
 	outTok := fs.Int("output-tokens", 0, "output token count")
+
+	var quiet bool
+	fs.BoolVar(&quiet, "quiet", false, "output only the total cost as a plain number")
+	fs.BoolVar(&quiet, "q", false, "output only the total cost as a plain number (shorthand)")
+
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -29,6 +34,12 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
+
+	if quiet {
+		fmt.Printf("%.6f\n", est.TotalUSD)
+		return nil
+	}
+
 	fmt.Printf("model: %s\n", est.Model)
 	fmt.Printf("input_tokens: %d\n", est.InputTokens)
 	fmt.Printf("output_tokens: %d\n", est.OutputTokens)
