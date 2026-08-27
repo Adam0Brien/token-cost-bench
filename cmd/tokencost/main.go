@@ -21,19 +21,52 @@ func run(args []string) error {
 	model := fs.String("model", "gpt-4o", "model id (gpt-4o, claude-sonnet-4, gemini-2.5-flash)")
 	inTok := fs.Int("input-tokens", 0, "input token count")
 	outTok := fs.Int("output-tokens", 0, "output token count")
+	csvFile := fs.String("csv", "", "path to CSV file for batch cost calculation")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+
+	if *csvFile != "" {
+		return runCSV(*csvFile)
 	}
 
 	est, err := cost.EstimateCost(*model, *inTok, *outTok)
 	if err != nil {
 		return err
 	}
+	printEstimate(est)
+	return nil
+}
+
+func runCSV(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("opening csv: %w", err)
+	}
+	defer f.Close()
+
+	result, err := cost.EstimateFromCSV(f)
+	if err != nil {
+		return err
+	}
+
+	for i, est := range result.Rows {
+		if i > 0 {
+			fmt.Println("---")
+		}
+		printEstimate(est)
+	}
+	fmt.Println("---")
+	fmt.Printf("total_rows: %d\n", len(result.Rows))
+	fmt.Printf("grand_total_usd: %.6f\n", result.TotalUSD)
+	return nil
+}
+
+func printEstimate(est cost.Estimate) {
 	fmt.Printf("model: %s\n", est.Model)
 	fmt.Printf("input_tokens: %d\n", est.InputTokens)
 	fmt.Printf("output_tokens: %d\n", est.OutputTokens)
 	fmt.Printf("input_usd: %.6f\n", est.InputUSD)
 	fmt.Printf("output_usd: %.6f\n", est.OutputUSD)
 	fmt.Printf("total_usd: %.6f\n", est.TotalUSD)
-	return nil
 }
